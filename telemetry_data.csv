@@ -1,4 +1,4 @@
-vehicle_name,model,battery_soc,motor_temp_c,speed_kmh,recorded_at
-Test Vehicle 1,Powertrain Prototype A,80.5,35.2,42.0,2026-10-11 12:03:48.918688
-Test Vehicle 1,Powertrain Prototype A,79.8,36.0,44.5,2026-10-11 12:03:48.918688
-Test Vehicle 1,Powertrain Prototype A,79.1,36.8,41.0,2026-10-11 12:03:48.918688
+vehicle_name,model,battery_soc,battery_temp_c,battery_voltage_v,speed_kmh,charging_status,recorded_at
+Test Vehicle 1,Powertrain Prototype A,80.50,28.50,398.40,42.00,discharging,2026-11-22 10:00:00
+Test Vehicle 1,Powertrain Prototype A,79.80,29.00,397.90,44.50,discharging,2026-11-22 10:01:00
+Test Vehicle 1,Powertrain Prototype A,79.10,29.60,397.20,41.00,discharging,2026-11-22 10:02:00
