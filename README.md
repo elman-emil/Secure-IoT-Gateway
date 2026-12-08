@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Secure-IoT-Gateway
 
 **Team members:**
@@ -143,3 +144,4 @@ Interactive API docs are at http://127.0.0.1:8000/docs.
 **Settings in `forwarder.py`:** `CSV_PATH` (file to watch), `URL` (backend address) and `SEND_EXISTING_ROWS` (set to `False` to skip rows that are already in the file on the first run).
 
 **Other databases:** change the `create_engine(...)` line in `main.py`, for example to a Postgres URL.
+=======
