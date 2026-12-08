@@ -1,10 +1,10 @@
-# EV / BMS Simulator 🚗⚡
+# EV / BMS Simulator
 
 A Python simulation that models **15 Electric Vehicles (EVs)**, tracks their Battery Management System (BMS) data, broadcasts live telemetry over MQTT, and logs all records to a CSV file.
 
 ---
 
-## ✨ What It Simulates
+## What It Simulates
 - **15 Independent EVs:** Each vehicle manages its own state (`driving`, `parked`, or `charging`).
 - **Battery Management (BMS):** Tracks State of Charge (SOC), voltage, current, battery health, and temperature.
 - **Live Telemetry:** Monitors vehicle speed, odometer, and estimated driving range.
@@ -14,7 +14,7 @@ A Python simulation that models **15 Electric Vehicles (EVs)**, tracks their Bat
 
 ---
 
-## 🛠️ Prerequisites
+##  Prerequisites
 Before running the simulator, make sure you have:
 1. **Python 3.6+** installed on your computer.
 2. **Internet access** (to connect to the public HiveMQ broker).
