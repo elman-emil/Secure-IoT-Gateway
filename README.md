@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # Secure-IoT-Gateway
 
 **Team members:**
