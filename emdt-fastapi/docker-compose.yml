@@ -1,0 +1,42 @@
+# Full local stack: PostgreSQL + MQTT broker + FastAPI
+# Start:  docker compose up --build
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: emdt
+      POSTGRES_PASSWORD: emdt
+      POSTGRES_DB: emdt
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U emdt"]
+      interval: 5s
+      retries: 10
+
+  mqtt:
+    image: eclipse-mosquitto:2
+    ports:
+      - "1883:1883"
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+
+  api:
+    build: .
+    environment:
+      DATABASE_URL: postgresql+psycopg://emdt:emdt@db:5432/emdt
+      MQTT_ENABLED: "true"
+      MQTT_HOST: mqtt
+      AUTH_ENABLED: "false"
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      mqtt:
+        condition: service_started
+
+volumes:
+  pgdata:
