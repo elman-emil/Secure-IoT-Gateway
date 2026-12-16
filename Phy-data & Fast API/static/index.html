@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EV fleet telemetry</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --surface: #ffffff;
+    --text: #1b2330;
+    --muted: #667085;
+    --line: #dfe3ea;
+    --accent: #2f6fed;
+    --live: #1a7f4b;
+    --warn: #b54708;
+    --bad: #b42318;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12161d;
+      --surface: #1a2029;
+      --text: #e8ecf2;
+      --muted: #97a1b3;
+      --line: #2b3441;
+      --accent: #6b9bff;
+      --live: #4cc38a;
+      --warn: #f79009;
+      --bad: #f97066;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  main { max-width: 1040px; margin: 0 auto; padding: 24px 16px 48px; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+  h1 { font-size: 1.35rem; margin: 0; }
+  #status { color: var(--muted); font-size: 0.9rem; }
+  #status::before {
+    content: ""; display: inline-block; width: 8px; height: 8px;
+    border-radius: 50%; background: var(--bad); margin-right: 6px;
+  }
+  #status.live::before { background: var(--live); }
+  section {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 16px;
+    margin-top: 16px;
+  }
+  h2 { font-size: 1rem; margin: 0 0 12px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 12px; }
+  label { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 0.9rem; }
+  select {
+    font: inherit; color: var(--text); background: var(--bg);
+    border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px;
+  }
+  select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .chart-box { height: 320px; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { color: var(--muted); font-weight: 500; }
+  .num { text-align: right; }
+  tr.selected td { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+  tbody tr { cursor: pointer; }
+  .st-warn { color: var(--warn); }
+  .st-bad { color: var(--bad); }
+  .st-ok { color: var(--live); }
+  .hint { color: var(--muted); font-size: 0.85rem; margin: 8px 0 0; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>EV fleet telemetry</h1>
+    <span id="status">Connecting</span>
+  </header>
+
+  <section>
+    <h2>Timeline</h2>
+    <div class="controls">
+      <label>Vehicle <select id="vehicle"></select></label>
+      <label>Measurement <select id="metric"></select></label>
+    </div>
+    <div class="chart-box"><canvas id="chart"></canvas></div>
+  </section>
+
+  <section>
+    <h2>Fleet right now</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Vehicle</th><th>Status</th><th>State</th>
+            <th class="num">Speed (km/h)</th><th class="num">Charge (%)</th>
+            <th class="num">Battery temp (°C)</th><th class="num">Range (km)</th>
+            <th class="num">Updated</th><th class="num">Since previous update</th>
+          </tr>
+        </thead>
+        <tbody id="fleet"></tbody>
+      </table>
+    </div>
+    <p class="hint">Click a row to chart that vehicle.</p>
+  </section>
+</main>
+
+<script>
+const MAX_POINTS = 300;
+const METRICS = {
+  soc_percent: "Charge (%)",
+  speed_kmh: "Speed (km/h)",
+  battery_temp_c: "Battery temperature (°C)",
+  voltage_v: "Voltage (V)",
+  current_a: "Current (A)",
+  estimated_range_km: "Estimated range (km)"
+};
+
+const fleet = {};        // vehicle_id -> { row, gap }
+let series = [];         // rows of the selected vehicle, oldest first
+let selected = null;
+let metric = "soc_percent";
+
+const vehicleSel = document.getElementById("vehicle");
+const metricSel = document.getElementById("metric");
+const fleetBody = document.getElementById("fleet");
+const fmtTime = (ms) => new Date(ms).toLocaleTimeString();
+
+// ---- chart ----
+const chart = new Chart(document.getElementById("chart"), {
+  type: "line",
+  data: { datasets: [{ label: "", data: [], borderColor: "#2f6fed", backgroundColor: "#2f6fed" }] },
+  options: {
+    animation: false,
+    parsing: false,
+    maintainAspectRatio: false,
+    elements: { point: { radius: 0 }, line: { borderWidth: 2, tension: 0.2 } },
+    scales: {
+      x: { type: "linear", ticks: { callback: fmtTime, maxTicksLimit: 8 } },
+      y: { title: { display: true, text: "" } }
+    },
+    plugins: {
+      legend: { display: false },
+      tooltip: { callbacks: { title: (items) => fmtTime(items[0].parsed.x) } }
+    }
+  }
+});
+
+function drawChart() {
+  chart.data.datasets[0].data = series.map((r) => ({ x: Date.parse(r.timestamp), y: r[metric] }));
+  chart.data.datasets[0].label = `${selected} ${METRICS[metric]}`;
+  chart.options.scales.y.title.text = METRICS[metric];
+  chart.update();
+}
+
+// ---- fleet table ----
+function cell(text, cls) {
+  const td = document.createElement("td");
+  td.textContent = text;
+  if (cls) td.className = cls;
+  return td;
+}
+
+function statusClass(s) {
+  if (s === "Needs Charging" || s === "Temperature Warning") return s === "Needs Charging" ? "st-bad" : "st-warn";
+  if (s === "Charging") return "st-ok";
+  return "";
+}
+
+function renderFleet() {
+  fleetBody.replaceChildren();
+  Object.keys(fleet).sort().forEach((id) => {
+    const { row: r, gap } = fleet[id];
+    const tr = document.createElement("tr");
+    if (id === selected) tr.className = "selected";
+    tr.addEventListener("click", () => selectVehicle(id));
+    tr.append(
+      cell(id),
+      cell(r.vehicle_status, statusClass(r.vehicle_status)),
+      cell(r.vehicle_state),
+      cell(r.speed_kmh, "num"),
+      cell(r.soc_percent, "num"),
+      cell(r.battery_temp_c, "num"),
+      cell(r.estimated_range_km, "num"),
+      cell(fmtTime(Date.parse(r.timestamp)), "num"),
+      cell(gap === null ? "" : gap.toFixed(1) + " s", "num")
+    );
+    fleetBody.append(tr);
+  });
+}
+
+function updateFleet(r) {
+  const prev = fleet[r.vehicle_id];
+  const gap = prev ? (Date.parse(r.timestamp) - Date.parse(prev.row.timestamp)) / 1000 : null;
+  fleet[r.vehicle_id] = { row: r, gap };
+  if (![...vehicleSel.options].some((o) => o.value === r.vehicle_id)) {
+    const ids = Object.keys(fleet).sort();
+    vehicleSel.replaceChildren(...ids.map((id) => new Option(id, id)));
+    vehicleSel.value = selected || ids[0];
+  }
+}
+
+// ---- selection ----
+async function selectVehicle(id) {
+  selected = id;
+  vehicleSel.value = id;
+  series = await (await fetch(`/history?vehicle_id=${encodeURIComponent(id)}&limit=${MAX_POINTS}`)).json();
+  drawChart();
+  renderFleet();
+}
+
+vehicleSel.addEventListener("change", () => selectVehicle(vehicleSel.value));
+metricSel.replaceChildren(...Object.entries(METRICS).map(([k, v]) => new Option(v, k)));
+metricSel.addEventListener("change", () => { metric = metricSel.value; drawChart(); });
+
+// ---- start ----
+async function start() {
+  const latest = await (await fetch("/latest")).json();
+  latest.forEach(updateFleet);
+  if (latest.length) await selectVehicle(Object.keys(fleet).sort()[0]);
+
+  const proto = location.protocol === "https:" ? "wss" : "ws";
+  const ws = new WebSocket(`${proto}://${location.host}/ws`);
+  const status = document.getElementById("status");
+
+  ws.onopen = () => { status.textContent = "Live"; status.className = "live"; };
+  ws.onclose = () => { status.textContent = "Disconnected. Reload to reconnect."; status.className = ""; };
+  ws.onmessage = async (e) => {
+    const rows = JSON.parse(e.data);
+    rows.forEach((r) => {
+      updateFleet(r);
+      if (r.vehicle_id === selected) {
+        series.push(r);
+        if (series.length > MAX_POINTS) series.shift();
+      }
+    });
+    if (selected === null) {          // database was empty at page load
+      await selectVehicle(Object.keys(fleet).sort()[0]);
+      return;
+    }
+    renderFleet();
+    drawChart();
+  };
+}
+start();
+</script>
+</body>
+</html>
