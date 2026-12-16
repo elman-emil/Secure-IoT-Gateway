@@ -37,5 +37,5 @@ This repository contains the current work-in-progress framework architecture and
 
 ## Configuration Steps
 
-## COMING SOON
+For further setup guide, refer to IoT-Pipeline-Documentation/MASTER-GUIDE.md
         
