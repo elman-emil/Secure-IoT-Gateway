@@ -15,6 +15,7 @@ POS_FILE = ".forwarder_pos"
 BATCH_SIZE = 500
 SEND_EXISTING_ROWS = True  # False = on the very first run, skip rows already in the file
 
+# Packet over SONET 
 
 def load_pos():
     try:
