@@ -1,0 +1,6 @@
+# Local to the Observability folder, so the repo-level .gitignore is not touched
+.env
+__pycache__/
+*.py[cod]
+.venv/
+.DS_Store
