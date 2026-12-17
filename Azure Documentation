@@ -1,0 +1,11 @@
+Azure Documentation.
+
+
+
+***Data example (JSON) :*** (example)
+
+{
+ "speed": 80,
+  "battery": 75,
+  "location": "Lahti"
+}
