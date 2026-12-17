@@ -3,6 +3,6 @@
 Team members:
 - Elman Emil- Scrum master
 - Praful Sharma
-- Waltteri Jokinen
+- Waltteri Jökinen
 - Aliyyu Zen-Abdeen
 - Camelia Zameni
