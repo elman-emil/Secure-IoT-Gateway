@@ -1,0 +1,18 @@
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  # Enable these when the services run in the same Docker network.
+  # - job_name: fastapi
+  #   metrics_path: /metrics
+  #   static_configs:
+  #     - targets: ["fastapi:8000"]
+  #
+  # - job_name: kong
+  #   metrics_path: /metrics
+  #   static_configs:
+  #     - targets: ["kong:8001"]
